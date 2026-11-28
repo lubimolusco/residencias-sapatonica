@@ -1,0 +1,48 @@
+name: Notificações da casa
+
+on:
+  schedule:
+    - cron: '0 11 * * *'   # 8h na Bahia
+    - cron: '0 21 * * *'   # 18h
+    - cron: '0 23 * * *'   # 20h
+    - cron: '0 1 * * *'    # 22h
+    - cron: '20 * * * *'   # comentários e reações (a cada hora)
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'teste, manha, tarde, noite, dormir ou social'
+        required: true
+        default: 'teste'
+
+permissions:
+  contents: write
+
+jobs:
+  notificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        working-directory: notify
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Mandar as notificações
+        working-directory: notify
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CASA_ID: ${{ secrets.CASA_ID }}
+          APP_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          SCHEDULE: ${{ github.event.schedule }}
+          SLOT: ${{ github.event.inputs.slot }}
+        run: node notify.mjs
+      - name: Manter o robô acordado (o GitHub pausa robôs de repositórios parados)
+        if: github.event.schedule == '0 11 * * *'
+        run: |
+          if [ "$(date -u +%d)" = "01" ] || [ "$(date -u +%d)" = "15" ]; then
+            git config user.name "gatos-da-casa"
+            git config user.email "gatos-da-casa@users.noreply.github.com"
+            git commit --allow-empty -m "miau 🐾 (mantendo o robô acordado)"
+            git push
+          fi

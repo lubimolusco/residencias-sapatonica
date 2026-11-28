@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Só entra quem sabe o código secreto da casa (ele faz parte do caminho).
+    // Ninguém consegue listar as casas, então sem o código não dá pra achar os dados.
+    match /casas/{casa}/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
